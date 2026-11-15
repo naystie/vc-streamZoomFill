@@ -68,7 +68,7 @@ export default definePlugin({
         },
         {
             // zoomed in streams fill the whole view just like activities do
-            find: "focused:!0,noBorder:",
+            find: /focused:!0,noBorder:\i>=/,
             replacement: {
                 match: /(?<=let \i=)\i\.useMemo\(\(\)=>\i&&\i\?(\i\/\(\i-2\*\i\)):.{0,150}?\]\)/,
                 replace: "$self.useAspectRatio(arguments[0].selectedParticipant.id,$&,$1)"
