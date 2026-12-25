@@ -1,6 +1,6 @@
 # streamZoomFill
 
-streams fill your screen when you zoom in
+streams and cameras fill your screen when you zoom in
 
 ![stock vs streamZoomFill](screenshot.png)
 
@@ -10,7 +10,8 @@ when zooming in on a stream you are limited by the box shape of that stream. in 
 
 ## what it does
 
-- past 100%, the stream fills the entire video element
+- you can zoom into cameras, same way as streams
+- past 100%, the video fills the entire video element
 - you can't drag it out of the screen while panning
 - the minimap still works
 - at 100% it doesn't do anything

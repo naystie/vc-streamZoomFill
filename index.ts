@@ -7,8 +7,8 @@
 import { Devs } from "@utils/constants";
 import { proxyLazy } from "@utils/lazy";
 import definePlugin from "@utils/types";
-import { ReactDOM, useLayoutEffect, zustandCreate } from "@webpack/common";
-import type { RefObject } from "react";
+import { ReactDOM, useLayoutEffect, UserStore, zustandCreate } from "@webpack/common";
+import type { ComponentType, RefObject } from "react";
 
 type WrapperRef = RefObject<HTMLElement | null>;
 type ZoomState = Record<string, boolean>;
@@ -25,6 +25,13 @@ interface ZoomContext {
     wrapperRef: WrapperRef;
     setPanOffset(update: (pan: Point) => Point): void;
     clampPanOffset(pan: Point): Point;
+}
+
+interface Participant {
+    id: string;
+    user?: { id: string; };
+    voiceState?: { selfVideo: boolean; };
+    localVideoDisabled?: boolean;
 }
 
 const useZoomStore = proxyLazy(() => zustandCreate((): ZoomState => ({})));
@@ -45,7 +52,7 @@ function clampPan(ref: WrapperRef) {
 
 export default definePlugin({
     name: "StreamZoomFill",
-    description: "No more black bars when you zoom into a stream",
+    description: "Zoom into cameras too, and no more black bars when you zoom in",
     authors: [Devs.Nays],
     tags: ["Voice", "Media", "Utility"],
 
@@ -89,8 +96,37 @@ export default definePlugin({
             ]
         },
         {
+            find: '"zoom-controls"',
+            group: true,
+            replacement: [
+                {
+                    match: /(\i)\.type===\i\.\i\.STREAM&&(\i)(?=;return\(0,)/,
+                    replace: "$&||$self.hasCamera($1)&&$2"
+                },
+                {
+                    match: /(?<=streamId:(\i)\.type===\i\.\i\.STREAM)(?=\?\1\.streamId:null)/,
+                    replace: "||$self.hasCamera($1)"
+                },
+                {
+                    match: /(?<=\{streamKey:(\i)\},"stream-drawing".{0,200}?),(\i\.push\(\(0,\i\.jsx\)\(\i\.\i,\{streamId:(\i),paused:\i)(\},"zoom-controls"\)\))\)(?=,(\i)\?)/,
+                    replace: "),$5&&null!=$3&&$2,mirror:$self.isMe($1)$4"
+                }
+            ]
+        },
+        {
+            find: ',"UserTile")',
+            replacement: {
+                match: /(?<=\(0,\i\.jsx\)\()\i\.\i(?=,\{onResize:\i,wrapperClassName:)/,
+                replace: "$self.ZoomableVideo??$&"
+            }
+        },
+        {
             find: "--custom-pan-x",
             replacement: [
+                {
+                    match: /(?<=let \i=)(?=\i\.memo\(function\(\i\)\{let\{\.\.\.\i\}=\i,\{streamId:)/,
+                    replace: "$self.ZoomableVideo="
+                },
                 {
                     // keep the same area centered when resizing the view
                     match: /(\((\i),\i\.useCallback\(\i=>\{let\{width:\i,height:\i\}=\i;.{0,250}?)(\i)=(\i)\*\((\i)-1\)\/2,(\i)=(\i)\*\(\5-1\)\/2,(\i)=(\i)\*\(\5-1\)\/2,(\i)=(\i)\*\(\5-1\)\/2/,
@@ -104,6 +140,13 @@ export default definePlugin({
             ]
         }
     ],
+
+    ZoomableVideo: undefined as ComponentType<any> | undefined,
+
+    hasCamera: ({ id, user, voiceState, localVideoDisabled }: Participant) =>
+        id === user?.id && !!voiceState?.selfVideo && !localVideoDisabled,
+
+    isMe: (participantId: string) => participantId === UserStore.getCurrentUser().id,
 
     useZoomState(streamKey: string, context: ZoomContext) {
         const { zoomLevel, minZoom, videoAspectRatio, wrapperRef } = context;
